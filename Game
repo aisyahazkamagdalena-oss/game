@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Harrington Mystery</title>
+    <style>
+        /* --- STYLE KHUSUS EMBED (GOOGLE SITES) --- */
+        html, body {
+            background-color: #1a1a1a;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Mencegah double scrollbar */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Verdana', sans-serif;
+            color: white;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Variables */
+        :root {
+            --bg-color: #1a1a1a;
+            --btn-grey: #424242;
+            --btn-active: #616161;
+            --ui-blue: #1a237e;
+            --gold: #FFD700;
+        }
+
+        #game-wrapper {
+            width: 100%;
+            height: 100%;
+            max-width: 640px;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            outline: none;
+            position: relative;
+        }
+
+        /* --- CANVAS RESPONSIVE --- */
+        #game-container {
+            position: relative;
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 65vh; /* Menyisakan ruang untuk kontrol */
+            aspect-ratio: 4 / 3;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            border: 4px solid #555;
+            background-color: #000;
+            border-radius: 4px;
+            overflow: hidden;
+            flex-shrink: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* --- TITLE SCREEN (CLICK TO START) --- */
+        #title-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50; /* Paling atas */
+            text-align: center;
+        }
+
+        #game-title {
+            font-size: 32px;
+            color: var(--gold);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 4px 4px 0 #1a237e;
+        }
+
+        #start-btn {
+            background-color: var(--ui-blue);
+            color: white;
+            border: 2px solid white;
+            padding: 20px 40px;
+            font-family: 'Verdana', sans-serif;
+            font-weight: bold;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #000;
+            transition: transform 0.1s;
+            margin-top: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        #start-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #000;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* --- ENDING OVERLAY --- */
+        #ending-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        #ending-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--gold);
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        #ending-text {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #eee;
+            margin-bottom: 30px;
+            max-width: 90%;
+        }
+
+        #restart-btn {
+            background-color: #333;
+            color: white;
+            border: 1px solid white;
+            padding: 10px 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* --- CONTROLS --- */
+        #controls-area {
+            width: 100%;
+            flex-grow: 1;
+            max-height: 25vh;
+            min-height: 140px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 25px;
+            box-sizing: border-box;
+            background-color: #2c2c2c;
+            border-radius: 16px;
+            border-bottom: 5px solid #111;
+        }
+
+        .dpad {
+            position: relative;
+            width: 140px;
+            height: 140px;
+        }
+
+        .dpad-btn {
+            position: absolute;
+            background-color: var(--btn-grey);
+            cursor: pointer;
+            box-shadow: inset 2px 2px 5px rgba(255,255,255,0.1), 2px 2px 0 #111;
+        }
+
+        .dpad-btn:active, .dpad-btn.active {
+            background-color: var(--btn-active);
+            transform: translate(2px, 2px);
+            box-shadow: none;
+        }
+
+        .dpad-up { width: 46px; height: 46px; top: 0; left: 47px; border-radius: 6px 6px 0 0; }
+        .dpad-down { width: 46px; height: 46px; bottom: 0; left: 47px; border-radius: 0 0 6px 6px; }
+        .dpad-left { width: 46px; height: 46px; top: 47px; left: 0; border-radius: 6px 0 0 6px; }
+        .dpad-right { width: 46px; height: 46px; top: 47px; right: 0; border-radius: 0 6px 6px 0; }
+        .dpad-center {
+            position: absolute; width: 46px; height: 46px; top: 47px; left: 47px;
+            background-color: var(--btn-grey); z-index: 1;
+        }
+
+        .action-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .action-btn {
+            width: 80px;
+            height: 80px;
+            background-color: var(--ui-blue);
+            border-radius: 50%;
+            border: 4px solid #000051;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 24px;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #000;
+        }
+
+        .action-btn:active, .action-btn.active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #000;
+            background-color: #5c6bc0;
+        }
+        
+        .action-label { margin-top: 8px; font-size: 12px; color: #888; font-weight: bold; letter-spacing: 1px; }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            #game-wrapper { flex-direction: row; }
+            #game-container { max-height: 90vh; margin-right: 20px; }
+            #controls-area { width: 150px; flex-direction: column; height: 90vh; max-height: 90vh; margin-top: 0; }
+            .dpad { transform: scale(0.8); margin-bottom: 20px; }
+            .action-btn { width: 60px; height: 60px; font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper" tabindex="0">
+    <!-- TITLE SCREEN (START OVERLAY) -->
+    <div id="title-screen">
+        <div id="game-title">THE HARRINGTON<br>MYSTERY</div>
+        <p style="color: #aaa; margin-bottom: 30px;">Pixel Art Detective RPG</p>
+        <button id="start-btn" onclick="initGame()">KLIK UNTUK MULAI</button>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="640" height="480"></canvas>
+        <div class="scanlines"></div>
+        
+        <!-- ENDING OVERLAY -->
+        <div id="ending-screen">
+            <div id="ending-title">ENDING TITLE</div>
+            <div id="ending-text">Ending description goes here.</div>
+            <button id="restart-btn" onclick="resetGame()">MAIN LAGI</button>
+        </div>
+    </div>
+
+    <div id="controls-area">
+        <div class="dpad">
+            <div class="dpad-center"></div>
+            <div class="dpad-btn dpad-up" data-key="ArrowUp"></div>
+            <div class="dpad-btn dpad-left" data-key="ArrowLeft"></div>
+            <div class="dpad-btn dpad-right" data-key="ArrowRight"></div>
+            <div class="dpad-btn dpad-down" data-key="ArrowDown"></div>
+        </div>
+        
+        <div class="action-area">
+            <div class="action-btn" data-key="Space">A</div>
+            <div class="action-label">INTERACT</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+/**
+ * THE HARRINGTON MYSTERY: GOOGLE SITES EDITION
+ * Update: Added "Click to Start" for iframe focus & CSS fixes.
+ */
+
+const CANVAS_WIDTH = 640;
+const CANVAS_HEIGHT = 480;
+const TILE_SIZE = 40;
+const COLS = 16;
+const ROWS = 12;
+
+const PAL = {
+    CARPET_BASE: '#880E4F', CARPET_DETAIL: '#AD1457', TRIM_GOLD: '#FFD700',
+    WOOD_DARK: '#3E2723', WOOD_LIGHT: '#5D4037',
+    TILE_WHITE: '#EEEEEE', TILE_GREY: '#BDBDBD',
+    GRASS_BASE: '#2E7D32', GRASS_LIGHT: '#43A047',
+    WALL_STONE: '#455A64', WALL_HEDGE: '#1B5E20',
+    SKIN: '#FFCCBC', COAT: '#795548',
+    POLICE_BLUE: '#1565C0', POLICE_DARK: '#0D47A1',
+    PAPER: '#FFF9C4', GOLD: '#FFD700', POISON: '#00E676', BLOOD: '#B71C1C'
+};
+
+const STATE = { INTRO: 0, PLAYING: 1, DIALOG: 2, ENDING: 3 };
+const ROOMS = { HALL: 'hall', LIBRARY: 'library', KITCHEN: 'kitchen', GARDEN: 'garden' };
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const gameWrapper = document.getElementById('game-wrapper');
+const endingScreen = document.getElementById('ending-screen');
+const endingTitle = document.getElementById('ending-title');
+const endingText = document.getElementById('ending-text');
+const titleScreen = document.getElementById('title-screen');
+
+ctx.imageSmoothingEnabled = false;
+
+let keys = {};
+let inputCooldown = false;
+let currentRoom = ROOMS.HALL;
+let gameState = STATE.INTRO;
+let globalTimer = 0;
+let player = { x: 8, y: 6, dir: 'down' };
+let inventory = [];
+let catInteractionCount = 0;
+let gameStarted = false; // Flag for title screen
+
+let dialog = { active: false, text: "", displayedText: "", charIndex: 0, timer: 0, speed: 1, callback: null };
+
+// --- DATA ---
+function getInitialInteractables() {
+    return [
+        { room: ROOMS.HALL, x: 10, y: 9, type: 'police', msg: "POLISI: 'Lapor jika Anda memiliki 3 bukti kuat untuk menangkap pelaku.'", id: 'police' },
+        { room: ROOMS.HALL, x: 2, y: 3, type: 'cat', msg: "Patung Kucing: Terbuat dari batu onyx. Matanya menatap tajam.", id: 'cat' },
+        { room: ROOMS.HALL, x: 13, y: 2, type: 'decor', msg: "Lukisan Lady Anne: Dia memakai terlalu banyak perhiasan mahal. Tatapannya tamak." },
+        { room: ROOMS.HALL, x: 14, y: 9, type: 'item', subtype: 'will', msg: "Surat Wasiat: 'Istriku tidak boleh mendapat sepeserpun.'", id: 'will', collected: false },
+        { room: ROOMS.HALL, x: 4, y: 2, type: 'item', subtype: 'ticket', msg: "Tiket Kapal: Kelas Satu menuju Argentina. Tanggal hari ini.", id: 'ticket', collected: false },
+
+        { room: ROOMS.LIBRARY, x: 8, y: 5, type: 'body', msg: "Lord Harrington. Tubuh kaku. Ada bekas suntikan halus di leher.", id: 'body' },
+        { room: ROOMS.LIBRARY, x: 2, y: 2, type: 'decor', msg: "Rak Buku: Ada celah kosong di antara buku sejarah... Sepertinya ada Buku Harian yang hilang." },
+        { room: ROOMS.LIBRARY, x: 13, y: 9, type: 'item', subtype: 'diary', msg: "Buku Harian: 'Aku harus kabur malam ini sebelum hutangku ditagih.'", id: 'diary', collected: false },
+        { room: ROOMS.LIBRARY, x: 12, y: 3, type: 'item', subtype: 'gloves', msg: "Sarung Tangan Medis: Ada noda tanah di jari-jarinya.", id: 'gloves', collected: false },
+        { room: ROOMS.LIBRARY, x: 3, y: 5, type: 'item', subtype: 'photo', msg: "Foto Palsu: Foto paspor Harrington dengan jenggot palsu dan kacamata.", id: 'photo', collected: false },
+
+        { room: ROOMS.KITCHEN, x: 5, y: 5, type: 'decor', msg: "Panci Sup: Masih ada sisa sup dingin dari makan malam." },
+        { room: ROOMS.KITCHEN, x: 8, y: 3, type: 'item', subtype: 'poison', msg: "Botol Racun: Arsenik dosis tinggi. Tutupnya terbuka.", id: 'poison', collected: false },
+        { room: ROOMS.KITCHEN, x: 2, y: 5, type: 'item', subtype: 'knife', msg: "Pisau Besar: Benda tajam ini baru saja diasah.", id: 'knife', collected: false },
+
+        { room: ROOMS.GARDEN, x: 2, y: 2, type: 'decor', msg: "Pot Bunga: Tanaman ini layu tak terurus... Tukang Kebun sepertinya sibuk merencanakan sesuatu lain." },
+        { room: ROOMS.GARDEN, x: 8, y: 3, type: 'decor', msg: "Air Mancur: Kering kerontang. Ada lumut menempel." },
+        { room: ROOMS.GARDEN, x: 8, y: 6, type: 'item', subtype: 'footprint', msg: "Jejak Lumpur: Jejak sepatu bot besar milik pekerja kasar.", id: 'footprint', collected: false },
+        { room: ROOMS.GARDEN, x: 11, y: 8, type: 'item', subtype: 'ring', msg: "Cincin Emas: Milik istri Lord Harrington. Kenapa ada di sini?", id: 'ring', collected: false }
+    ];
+}
+
+let interactables = getInitialInteractables();
+
+const layouts = {
+    hall: [
+        [1,1,1,1,1,1,1,9,9,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [9,0,0,0,0,0,0,2,2,0,0,0,0,0,0,9],
+        [9,0,0,0,0,0,0,2,2,0,0,0,0,0,0,9],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    library: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,2,0,0,0,0,0,0,0,0,0,2,0,0,1],
+        [1,0,2,0,0,0,0,0,0,0,0,0,2,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,9,9,1,1,1,1,1,1,1]
+    ],
+    kitchen: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,2,2,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,2,2,2,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,2,2,2,2,0,0,0,0,0,9],
+        [1,0,0,0,0,0,2,2,2,2,0,0,0,0,0,9],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    garden: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,1],
+        [9,0,0,0,0,0,0,2,2,0,0,0,0,0,0,1],
+        [9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ]
+};
+
+// --- CONTROLS ---
+const onKeyDown = (e) => {
+    keys[e.code] = true;
+    if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.code) > -1) e.preventDefault();
+    if (e.code === 'Space' && !inputCooldown && gameStarted) triggerInteraction();
+};
+
+const onKeyUp = (e) => {
+    keys[e.code] = false;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code)) inputCooldown = false;
+};
+
+function triggerInteraction() {
+    if (gameState === STATE.ENDING) return;
+    handleInteraction();
+    inputCooldown = true;
+    setTimeout(() => inputCooldown = false, 250);
+}
+
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', onKeyUp);
+// Fokus otomatis saat klik area game juga
+gameWrapper.addEventListener('click', () => gameWrapper.focus());
+
+const controlButtons = document.querySelectorAll('.dpad-btn, .action-btn');
+controlButtons.forEach(btn => {
+    const key = btn.getAttribute('data-key');
+    const pressHandler = (e) => {
+        if(e.cancelable) e.preventDefault();
+        keys[key] = true;
+        btn.classList.add('active');
+        if (key === 'Space' && !inputCooldown && gameStarted) triggerInteraction();
+    };
+    const releaseHandler = (e) => {
+        if(e.cancelable) e.preventDefault();
+        keys[key] = false;
+        btn.classList.remove('active');
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) inputCooldown = false;
+    };
+    btn.addEventListener('touchstart', pressHandler, {passive: false});
+    btn.addEventListener('touchend', releaseHandler, {passive: false});
+    btn.addEventListener('mousedown', pressHandler);
+    btn.addEventListener('mouseup', releaseHandler);
+    btn.addEventListener('mouseleave', releaseHandler);
+});
+
+// --- CORE LOGIC ---
+
+// FUNGSI INIT (DIPANGGIL TOMBOL START)
+window.initGame = function() {
+    // Sembunyikan Title Screen
+    titleScreen.style.display = 'none';
+    
+    // Paksa Fokus ke Wrapper (Penting untuk Keyboard Iframe)
+    gameWrapper.focus();
+    
+    // Mulai Game Loop
+    gameStarted = true;
+    startIntro();
+    requestAnimationFrame(gameLoop);
+};
+
+// Fungsi Reset (Main Lagi)
+window.resetGame = function() {
+    currentRoom = ROOMS.HALL;
+    gameState = STATE.INTRO;
+    globalTimer = 0;
+    player = { x: 8, y: 6, dir: 'down' };
+    inventory = [];
+    catInteractionCount = 0;
+    
+    interactables = getInitialInteractables();
+    endingScreen.style.display = 'none';
+    
+    startIntro();
+};
+
+function startIntro() {
+    showDialog("Misteri Mansion Harrington. Temukan 3 BUKTI KUNCI. Perhatikan petunjuk di sekitar. Lapor Polisi di Main Hall.", () => {
+        gameState = STATE.PLAYING;
+    });
+}
+
+function getInteractableAt(room, x, y) {
+    const priority = interactables.filter(i => i.room === room && (i.type === 'police' || i.type === 'cat'));
+    for (let p of priority) {
+        const dist = Math.sqrt(Math.pow(p.x - x, 2) + Math.pow(p.y - y, 2));
+        if (dist < 2.0) return p;
+    }
+    return interactables.find(i => 
+        i.room === room && 
+        i.type !== 'police' && i.type !== 'cat' &&
+        Math.abs(i.x - x) <= 1.2 && 
+        Math.abs(i.y - y) <= 1.2
+    );
+}
+
+function triggerEnding(title, text) {
+    gameState = STATE.ENDING;
+    endingScreen.style.display = 'flex';
+    endingTitle.innerText = title;
+    endingText.innerText = text;
+}
+
+function checkEnding() {
+    const has = (id) => inventory.includes(id);
+
+    if (has('diary') && has('ticket') && has('photo')) {
+        triggerEnding("PLOT TWIST: KABUR", "Luar biasa! Lord Harrington memalsukan kematiannya untuk lari dari hutang. Tiket dan Foto palsu membuktikannya. Polisi mencegatnya di pelabuhan!");
+        return;
+    }
+    if (has('poison') && has('will') && has('ring')) {
+        triggerEnding("ISTRI TAMAK", "Anda mengungkap motif warisan! Sang istri meracuni suaminya karena tidak terima dicoret dari surat wasiat. Kasus ditutup.");
+        return;
+    }
+    if (has('knife') && has('footprint') && has('gloves')) {
+        triggerEnding("DENDAM PEKERJA", "Tukang kebun tertangkap! Sarung tangan dan jejak sepatu membuktikan dia pelakunya. Motifnya adalah gaji yang tak dibayar.");
+        return;
+    }
+    triggerEnding("SALAH TUDUH", "Kombinasi bukti Anda tidak masuk akal! Pengacara lawan menertawakan Anda. Pelaku sebenarnya berhasil lolos.");
+}
+
+function handleInteraction() {
+    if (gameState === STATE.ENDING) return;
+
+    if (gameState === STATE.DIALOG) {
+        if (dialog.displayedText.length < dialog.text.length) {
+            dialog.displayedText = dialog.text;
+        } else {
+            dialog.active = false;
+            if (currentRoom === ROOMS.HALL) {
+                const distPol = Math.sqrt(Math.pow(player.x - 10, 2) + Math.pow(player.y - 9, 2));
+                if (distPol < 2.5 && dialog.text.includes('Lapor')) {
+                    checkEnding();
+                    return;
+                }
+            }
+            if (catInteractionCount >= 5) {
+                triggerEnding("ALIEN ABDUCTION", "Tiba-tiba Patung Kucing bersinar HIJAU! UFO turun dan mengangkut Anda dan mayat Lord Harrington ke Mars. Kasus Ditutup... secara Intergalaksi. 👽");
+                return;
+            }
+            gameState = STATE.PLAYING;
+        }
+        return;
+    }
+
+    if (gameState === STATE.PLAYING) {
+        let target = getInteractableAt(currentRoom, player.x, player.y);
+        if (!target) {
+            let dx=0, dy=0;
+            if(player.dir==='up') dy=-1;
+            if(player.dir==='down') dy=1;
+            if(player.dir==='left') dx=-1;
+            if(player.dir==='right') dx=1;
+            target = getInteractableAt(currentRoom, player.x + dx, player.y + dy);
+        }
+
+        if (target) {
+            if (target.type === 'police') {
+                showDialog(target.msg); 
+            } else if (target.type === 'cat') {
+                catInteractionCount++;
+                if (catInteractionCount >= 5) {
+                    showDialog("Patung ini mulai bergetar hebat..."); 
+                } else {
+                    showDialog(target.msg);
+                }
+            } else if (target.type === 'item' && !target.collected) {
+                target.collected = true;
+                inventory.push(target.id);
+                showDialog(target.msg + " [BARANG DIAMBIL]");
+            } else if (target.type === 'item' && target.collected) {
+                showDialog("Anda sudah mengambil barang ini.");
+            } else if (target.type === 'decor' || target.type === 'body') {
+                showDialog(target.msg);
+            }
+        }
+    }
+}
+
+function switchRoom(newRoom, startX, startY) {
+    currentRoom = newRoom;
+    player.x = startX;
+    player.y = startY;
+}
+
+function movePlayer(dx, dy) {
+    const nextX = player.x + dx;
+    const nextY = player.y + dy;
+    const layout = layouts[currentRoom];
+
+    if (nextY < 0) {
+        if (currentRoom === ROOMS.HALL) switchRoom(ROOMS.LIBRARY, 7, 10);
+        return;
+    }
+    if (nextY >= ROWS) {
+        if (currentRoom === ROOMS.LIBRARY) switchRoom(ROOMS.HALL, 7, 1);
+        return;
+    }
+    if (nextX < 0) {
+        if (currentRoom === ROOMS.HALL) switchRoom(ROOMS.KITCHEN, 14, 4);
+        else if (currentRoom === ROOMS.GARDEN) switchRoom(ROOMS.HALL, 14, 4);
+        return;
+    }
+    if (nextX >= COLS) {
+        if (currentRoom === ROOMS.HALL) switchRoom(ROOMS.GARDEN, 1, 4);
+        else if (currentRoom === ROOMS.KITCHEN) switchRoom(ROOMS.HALL, 1, 4);
+        return;
+    }
+
+    if (nextX >= 0 && nextX < COLS && nextY >= 0 && nextY < ROWS) {
+        const tile = layout[nextY][nextX];
+        if (tile === 0 || tile === 9) {
+            player.x = nextX;
+            player.y = nextY;
+        }
+    }
+}
+
+function update() {
+    if (!gameStarted) return; // Stop update if game not started
+
+    globalTimer++;
+    
+    if (gameState === STATE.PLAYING && !inputCooldown) {
+        let moved = false;
+        if (keys['ArrowUp'] || keys['KeyW']) { movePlayer(0, -1); player.dir = 'up'; moved = true; }
+        else if (keys['ArrowDown'] || keys['KeyS']) { movePlayer(0, 1); player.dir = 'down'; moved = true; }
+        else if (keys['ArrowLeft'] || keys['KeyA']) { movePlayer(-1, 0); player.dir = 'left'; moved = true; }
+        else if (keys['ArrowRight'] || keys['KeyD']) { movePlayer(1, 0); player.dir = 'right'; moved = true; }
+        
+        if (moved) {
+            inputCooldown = true;
+            setTimeout(() => inputCooldown = false, 120);
+        }
+    }
+
+    if (gameState === STATE.DIALOG || gameState === STATE.INTRO) {
+        dialog.timer++;
+        if (dialog.timer > dialog.speed) {
+            dialog.timer = 0;
+            if (dialog.displayedText.length < dialog.text.length) {
+                dialog.displayedText += dialog.text[dialog.charIndex];
+                dialog.charIndex++;
+            }
+        }
+    }
+}
+
+function showDialog(text, cb = null) {
+    gameState = STATE.DIALOG;
+    dialog.active = true;
+    dialog.text = text;
+    dialog.displayedText = "";
+    dialog.charIndex = 0;
+    dialog.callback = cb;
+}
+
+// --- RENDERING ---
+function drawRect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+}
+
+function drawRoom() {
+    const layout = layouts[currentRoom];
+    for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+            const tile = layout[y][x];
+            const px = x * TILE_SIZE;
+            const py = y * TILE_SIZE;
+
+            if (currentRoom === ROOMS.HALL) {
+                drawRect(px, py, TILE_SIZE, TILE_SIZE, PAL.CARPET_BASE);
+                if ((x+y)%2===0) drawRect(px+10, py+10, 20, 20, PAL.CARPET_DETAIL);
+                ctx.fillStyle = PAL.TRIM_GOLD; ctx.fillRect(px, py, 2, 2); 
+            } 
+            else if (currentRoom === ROOMS.LIBRARY) {
+                drawRect(px, py, TILE_SIZE, TILE_SIZE, ((x+y)%2===0) ? PAL.WOOD_LIGHT : PAL.WOOD_DARK);
+                ctx.fillStyle = '#2c1e1b'; ctx.fillRect(px, py+38, TILE_SIZE, 2); 
+            } 
+            else if (currentRoom === ROOMS.KITCHEN) {
+                drawRect(px, py, TILE_SIZE, TILE_SIZE, ((x+y)%2===0) ? PAL.TILE_WHITE : PAL.TILE_GREY);
+            } 
+            else if (currentRoom === ROOMS.GARDEN) {
+                drawRect(px, py, TILE_SIZE, TILE_SIZE, PAL.GRASS_BASE);
+                if ((x*y)%3===0) { ctx.fillStyle = PAL.GRASS_LIGHT; ctx.fillRect(px+10, py+10, 4, 8); }
+            }
+
+            if (tile === 1) {
+                let wallColor = PAL.WALL_STONE;
+                if (currentRoom === ROOMS.LIBRARY) wallColor = PAL.WOOD_DARK;
+                if (currentRoom === ROOMS.GARDEN) wallColor = PAL.WALL_HEDGE;
+                drawRect(px, py, TILE_SIZE, TILE_SIZE, wallColor);
+                ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(px, py+36, TILE_SIZE, 4);
+            }
+            if (tile === 2) {
+                drawRect(px+4, py+4, TILE_SIZE-8, TILE_SIZE-8, '#4E342E');
+                drawRect(px+4, py+4, TILE_SIZE-8, 4, '#8D6E63'); 
+            }
+        }
+    }
+}
+
+function drawObjects() {
+    const roomObjects = interactables.filter(i => i.room === currentRoom);
+    roomObjects.forEach(obj => {
+        const px = obj.x * TILE_SIZE;
+        const py = obj.y * TILE_SIZE;
+
+        if (obj.type === 'police') {
+            drawRect(px+8, py+6, 24, 28, PAL.POLICE_BLUE); 
+            drawRect(px+18, py+6, 4, 28, PAL.POLICE_DARK); 
+            drawRect(px+12, py+2, 16, 12, PAL.SKIN); 
+            drawRect(px+10, py-2, 20, 6, PAL.POLICE_DARK); 
+            drawRect(px+14, py-4, 12, 4, PAL.POLICE_BLUE); 
+            drawRect(px+19, py+10, 2, 2, PAL.GOLD); 
+        }
+        else if (obj.type === 'cat') {
+            drawRect(px+10, py+15, 20, 14, '#757575');
+            drawRect(px+14, py+6, 12, 10, '#757575');
+            drawRect(px+14, py+4, 3, 3, '#757575'); 
+            drawRect(px+23, py+4, 3, 3, '#757575');
+            const eyeColor = (catInteractionCount >= 5) ? '#00E676' : '#000';
+            drawRect(px+16, py+8, 2, 2, eyeColor);
+            drawRect(px+22, py+8, 2, 2, eyeColor);
+        }
+        else if (obj.type === 'body') {
+            drawRect(px+4, py+8, 32, 24, '#7B1FA2'); 
+            drawRect(px+28, py+8, 8, 8, PAL.SKIN); 
+            drawRect(px+10, py+20, 12, 12, PAL.BLOOD); 
+        }
+        else if ((obj.type === 'item' && !obj.collected) || obj.type === 'decor') {
+            const pyb = py;
+            if (obj.subtype === 'will') drawRect(px+10, pyb+15, 20, 14, PAL.PAPER);
+            else if (obj.subtype === 'ticket') { drawRect(px+12, pyb+18, 16, 10, '#81D4FA'); drawRect(px+14, pyb+20, 12, 2, '#000'); }
+            else if (obj.subtype === 'diary') { drawRect(px+10, pyb+10, 18, 22, '#5D4037'); drawRect(px+22, pyb+10, 4, 22, '#8D6E63'); }
+            else if (obj.subtype === 'poison') { drawRect(px+14, pyb+10, 12, 16, PAL.POISON); drawRect(px+18, pyb+6, 4, 4, '#FFF'); }
+            else if (obj.subtype === 'knife') { drawRect(px+8, pyb+18, 24, 6, '#CFD8DC'); drawRect(px+24, pyb+18, 8, 2, PAL.BLOOD); }
+            else if (obj.subtype === 'footprint') { drawRect(px+10, py+10, 10, 20, '#5D4037'); drawRect(px+22, py+20, 10, 20, '#5D4037'); }
+            else if (obj.subtype === 'ring') { drawRect(px+16, pyb+16, 8, 8, PAL.GOLD); drawRect(px+18, pyb+18, 4, 4, PAL.GRASS_BASE); }
+            else if (obj.subtype === 'gloves') { drawRect(px+10, pyb+14, 10, 14, '#B0BEC5'); drawRect(px+22, pyb+14, 10, 14, '#B0BEC5'); }
+            else if (obj.subtype === 'photo') { drawRect(px+12, pyb+12, 16, 16, '#FFF'); drawRect(px+14, pyb+14, 12, 12, '#000'); }
+            else if (obj.msg.includes('Pot Bunga')) { drawRect(px+10, py+15, 20, 20, '#795548'); drawRect(px+15, py+5, 10, 10, '#4CAF50'); }
+            else if (obj.msg.includes('Lukisan')) { drawRect(px+5, py+5, 30, 30, '#FFD700'); drawRect(px+8, py+8, 24, 24, '#3E2723'); }
+            else if (obj.msg.includes('Rak Buku')) { drawRect(px, py, TILE_SIZE, TILE_SIZE, '#4E342E'); drawRect(px+5, py+5, 30, 5, '#FFF'); }
+            else if (obj.msg.includes('Panci')) { drawRect(px+8, py+10, 24, 15, '#9E9E9E'); drawRect(px+5, py+12, 3, 10, '#000'); }
+            else if (obj.msg.includes('Air Mancur')) { drawRect(px+5, py+5, 30, 30, '#9E9E9E'); drawRect(px+10, py+10, 20, 20, '#212121'); }
+        }
+    });
+}
+
+function drawPlayer() {
+    const px = player.x * TILE_SIZE;
+    const py = player.y * TILE_SIZE;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(px + 20, py + 36, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+    drawRect(px + 10, py + 14, 20, 22, PAL.COAT); drawRect(px + 19, py + 14, 2, 22, '#4E342E'); 
+    drawRect(px + 13, py + 4, 14, 12, PAL.SKIN);
+    drawRect(px + 8, py + 8, 24, 4, '#616161'); drawRect(px + 11, py + 0, 18, 8, '#616161');
+    ctx.fillStyle = '#000';
+    if (player.dir === 'left') ctx.fillRect(px + 13, py + 7, 2, 2);
+    else if (player.dir === 'right') ctx.fillRect(px + 25, py + 7, 2, 2);
+    else { ctx.fillRect(px + 15, py + 7, 2, 2); ctx.fillRect(px + 23, py + 7, 2, 2); }
+}
+
+function drawUI() {
+    drawRect(10, 10, 120, 30, PAL.POLICE_BLUE);
+    ctx.strokeStyle = '#fff'; ctx.strokeRect(10, 10, 120, 30);
+    ctx.fillStyle = '#fff'; ctx.font = "bold 12px 'Verdana'"; ctx.fillText(currentRoom.toUpperCase(), 20, 30);
+
+    const cw = 140;
+    drawRect(CANVAS_WIDTH - cw - 10, 10, cw, 30, PAL.POLICE_BLUE);
+    ctx.strokeRect(CANVAS_WIDTH - cw - 10, 10, cw, 30);
+    ctx.fillStyle = PAL.GOLD; ctx.fillText(`TAS: ${inventory.length} ITEM`, CANVAS_WIDTH - cw + 10, 30);
+
+    if (gameState === STATE.PLAYING) {
+        let nearby = getInteractableAt(currentRoom, player.x, player.y);
+        if (!nearby) {
+            let dx=0, dy=0;
+            if(player.dir==='up') dy=-1;
+            if(player.dir==='down') dy=1;
+            if(player.dir==='left') dx=-1;
+            if(player.dir==='right') dx=1;
+            nearby = getInteractableAt(currentRoom, player.x + dx, player.y + dy);
+        }
+        if (nearby) {
+            let msg = "AMBIL";
+            if (nearby.type === 'police') msg = "LAPOR";
+            if (nearby.type === 'body' || nearby.type === 'decor' || nearby.type === 'cat') msg = "LIHAT";
+            
+            const mx = CANVAS_WIDTH/2 - 40; const my = CANVAS_HEIGHT - 80;
+            drawRect(mx, my, 80, 25, 'rgba(0,0,0,0.8)');
+            ctx.fillStyle = '#fff'; ctx.fillText(msg, mx + 15, my + 17);
+            const bounce = Math.sin(globalTimer * 0.2) * 3;
+            ctx.fillText("▼", CANVAS_WIDTH/2 - 5, my - 5 + bounce);
+        }
+    }
+
+    if (gameState === STATE.DIALOG || gameState === STATE.INTRO) {
+        const boxH = 120; const pad = 10; const bx = pad; const by = CANVAS_HEIGHT - boxH - pad; const bw = CANVAS_WIDTH - (pad*2);
+        const grd = ctx.createLinearGradient(bx, by, bx, by + boxH);
+        grd.addColorStop(0, '#1565C0'); grd.addColorStop(1, '#0D47A1');
+        ctx.fillStyle = grd; ctx.fillRect(bx, by, bw, boxH);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, boxH);
+        ctx.fillStyle = '#fff'; ctx.font = "16px 'Verdana'";
+        
+        const words = dialog.displayedText.split(' ');
+        let line = ''; let ty = by + 35; const maxWidth = bw - 40;
+        for(let n = 0; n < words.length; n++) {
+            const testLine = line + words[n] + ' ';
+            const metrics = ctx.measureText(testLine);
+            if (metrics.width > maxWidth && n > 0) { ctx.fillText(line, bx + 20, ty); line = words[n] + ' '; ty += 24; }
+            else { line = testLine; }
+        }
+        ctx.fillText(line, bx + 20, ty);
+        if (dialog.displayedText.length === dialog.text.length) {
+            if (Math.floor(globalTimer / 20) % 2 === 0) ctx.fillText("▼", CANVAS_WIDTH - 30, CANVAS_HEIGHT - 20);
+        }
+    }
+}
+
+function gameLoop() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    
+    if (gameStarted) {
+        update();
+        if (gameState !== STATE.ENDING) {
+            drawRoom();
+            drawObjects();
+            drawPlayer();
+        }
+        drawUI();
+    }
+    
+    requestAnimationFrame(gameLoop);
+}
+
+// Initial draw (black screen waiting for start)
+gameLoop();
+
+})();
+</script>
+</body>
+</html>
